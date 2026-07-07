@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة إدارة مجموعة مارينا وسارة الشامله</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background-color: #0b1329; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #0f172a; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        @keyframes pulse-red {
+            0%, 100% { border-color: rgba(239, 68, 68, 0.4); background-color: rgba(239, 68, 68, 0.05); }
+            50% { border-color: rgba(239, 68, 68, 1); background-color: rgba(239, 68, 68, 0.2); }
+        }
+        .urgent-alert { animation: pulse-red 2s infinite; }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen p-3 md:p-6 custom-scroll selection:bg-indigo-500 selection:text-white">
+    <div id="root"></div>
+    <script type="text/babel">
+
+        // ⚠️ الاحتفاظ برابط مشروعك الحقيقي من Supabase:
+        const SUPABASE_URL = "https://hyierxihtxainqtfcwoj.supabase.co"; 
+        
+        // ⚠️ استبدل فقط النص بالأسفل واكتب الـ Key الطويل الذي نسخته بين علامات التنصيص "" ليعمل التخزين السحابي:
+        const SUPABASE_ANON_KEY = "ضَع_مفتاح_الـ_Key_الخاص_بمشروعك_هنا";            
+
+        // تهيئة اتصال السحابة بـ Supabase
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const treeData = {
+          title: "مجموعة مارينا وسارة الاستثمارية",
+          sectors: [
+            { id: "sqalat", name: "شركة مارينا للسقالات", icon: "🏗️", children: [{ name: "عام (المكتب الرئيسي)", type: "link" }, { name: "مصنع الرابعة والامتداد", type: "branch", children: [{ name: "مصنع الثانية", type: "link" }, { name: "مصنع الرابعة", type: "link" }, { name: "امتداد الرابعة", type: "link" }] }, { name: "القاهرة الإقليمي", type: "branch", children: [{ name: "مدينة نصر", type: "link" }, { name: "النزهة", type: "link" }] }, { name: "معرض سيدي بشر المركزي", type: "link" }, { name: "تبويب سيدي بشر الفرعي", type: "branch", children: [{ name: "برج ساري الإداري", type: "link" }, { name: "المكتب التجاري", type: "link" }, { name: "مقر الدور الاول", type: "link" }, { name: "مقر الدور الخامس", type: "link" }] }] },
+            { id: "import", name: "شركة مارينا للتجارة والاستيراد", icon: "🚢", children: [{ name: "المكتب العام والاستيراد", type: "link" }, { name: "الفرع التجاري", type: "link" }, { name: "فرع مصنع الاستيراد", type: "link" }, { name: "مجمع سيدي بشر للتجارة", type: "link" }] },
+            { id: "sara-factory", name: "شركة سارة للتصنيع", icon: "🏭", children: [{ name: "عام (الإدارة والخطوط)", type: "link" }, { name: "المصنع الفرعي والتعبئة", type: "link" }, { name: "سيدي بشر للفرز", type: "link" }] },
+            { id: "marina-farm", name: "مزرعة مارينا الزراعية", icon: "🚜", children: [{ name: "القطاع الرئيسي", type: "link" }] },
+            { id: "sara-farm", name: "مزرعة سارة للإنتاج", icon: "🌿", children: [{ name: "القطاع الرئيسي المشترك", type: "link" }] },
+            { id: "private", name: "قطاع خاص فقط", icon: "🔒", children: [{ name: "موقع بهيج الاستثماري", type: "link" }, { name: "منتجع ساحل الفيروز", type: "link" }, { name: "المدافن الرسمية للمجموعة", type: "link" }] }
+          ]
+        };
+        const CURRENT_DATE = new Date("2026-07-07");
+
+        function App() {
+          const [isLoggedIn, setIsLoggedIn] = React.useState(false);
+          const [username, setUsername] = React.useState("");
+          const [password, setPassword] = React.useState("");
+          const [loginError, setLoginError] = React.useState("");
+
+          const [activeMainTab, setActiveMainTab] = React.useState("sectors"); 
+          const [dbUsers, setDbUsers] = React.useState([]); 
+          const [reminders, setReminders] = React.useState([]);
+          const [loading, setLoading] = React.useState(true);
+          
+          const [empViewMode, setEmpViewMode] = React.useState("menu"); 
+          const [searchQuery, setSearchQuery] = React.useState("");
+          const [selectedEmp, setSelectedEmp] = React.useState(null);
+          const [editingEmpId, setEditingEmpId] = React.useState(null);
+          
+          const [form, setForm] = React.useState({
+            name: "", role: "", nationalId: "", childrenCount: 0,
+            phone: "", email: "", hireDate: "", insuranceDate: "", resignationDate: "", avatar: ""
+          });
+
+          const [newTitle, setNewTitle] = React.useState("");
+          const [newSector, setNewSector] = React.useState("شركة مارينا للسقالات");
+          const [newDate, setNewDate] = React.useState("");
+          const [sectorPath, setSectorPath] = React.useState([]);
+
+          // 📥 جلب البيانات الحية أونلاين من Supabase فور تسجيل الدخول بنجاح
+          React.useEffect(() => {
+            if (isLoggedIn) {
+              fetchData();
+            }
+          }, [isLoggedIn]);
+
+          const fetchData = async () => {
+            setLoading(true);
+            try {
+              const { data: usersData, error: uError } = await supabase.from('employees').select('*');
+              if (!uError && usersData) setDbUsers(usersData);
+
+              const { data: remData, error: rError } = await supabase.from('reminders').select('*');
+              if (!rError && remData) setReminders(remData);
+            } catch (err) {
+              console.error("خطأ أثناء جلب البيانات:", err);
+            } finally {
+              setLoading(false);
+            }
+          };
+
+          const handleImageChange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+              const reader = new FileReader();
+              reader.onloadend = () => { setForm({ ...form, avatar: reader.result }); };
+              reader.readAsDataURL(file);
+            }
+          };
+
+          const handleLoginSubmit = (e) => {
+            e.preventDefault();
+            if (username === "admin" && password === "marina2026") {
+              setIsLoggedIn(true);
+              setLoginError("");
+            } else {
+              setLoginError("اسم المستخدم أو كلمة المرور غير صحيحة!");
+            }
+          };
+
+          const handleSectorClick = (levelIndex, item) => {
+            const newPath = sectorPath.slice(0, levelIndex);
+            if (item.children) { 
+              newPath.push(item); 
+            } else { 
+              alert(`تصفح اللينك المباشر لـ: ${item.name}`); 
+            }
+            setSectorPath(newPath);
+          };
+
+          const handleRegisterOrUpdate = async (e) => {
+            e.preventDefault();
+            if (!form.name || !form.nationalId) {
+              alert("برجاء إدخال اسم الموظف والرقم القومي!");
+              return;
+            }
+
+            const payload = {
+              name: form.name,
+              role: form.role,
+              nationalId: form.nationalId,
+              childrenCount: parseInt(form.childrenCount) || 0,
+              phone: form.phone,
+              email: form.email,
+              hireDate: form.hireDate || null,
+              insuranceDate: form.insuranceDate || null,
+              resignationDate: form.resignationDate || null,
+              avatar: form.avatar
+            };
+
+            try {
+              if (editingEmpId) {
+                const { error } = await supabase.from('employees').update(payload).eq('id', editingEmpId);
+                if (error) throw error;
+                alert(`تم تحديث بيانات الموظف (${form.name}) بنجاح!`);
+                setEditingEmpId(null);
+              } else {
+                const { error } = await supabase.from('employees').insert([payload]);
+                if (error) throw error;
+                alert(`تم تسجيل الموظف (${form.name}) بنجاح في قاعدة البيانات السحابية!`);
+              }
+            } catch (err) {
+              alert("حدث خطأ أثناء الحفظ بالسحابة: " + err.message);
+              return;
+            }
+
+            setForm({ name: "", role: "", nationalId: "", childrenCount: 0, phone: "", email: "", hireDate: "", insuranceDate: "", resignationDate: "", avatar: "" });
+            setEmpViewMode("search");
+            setSelectedEmp(null);
+            fetchData(); 
+          };
+
+          const handleEditClick = (emp) => {
+            setEditingEmpId(emp.id);
+            setForm({
+              name: emp.name || "", role: emp.role || "", nationalId: emp.nationalId || "", childrenCount: emp.childrenCount || 0,
+              phone: emp.phone || "", email: emp.email || "", hireDate: emp.hireDate || "", insuranceDate: emp.insuranceDate || "", resignationDate: emp.resignationDate || "", avatar: emp.avatar || ""
+            });
+            setEmpViewMode("register");
+          };
+
+          const handleAddReminder = async (e) => {
+            e.preventDefault();
+            if (!newTitle || !newDate) return;
+            const { error } = await supabase.from('reminders').insert([{ title: newTitle, sector: newSector, expiryDate: newDate }]);
+            if (error) { alert(error.message); return; }
+            setNewTitle(""); setNewDate("");
+            fetchData();
+          };
+
+          const handleDeleteReminder = async (id) => {
+            const { error } = await supabase.from('reminders').delete().eq('id', id);
+            if (error) { alert(error.message); return; }
+            fetchData();
+          };
+
+          const filteredEmps = searchQuery.trim() === ""
+            ? dbUsers
+            : dbUsers.filter(e => e.name?.toLowerCase().includes(searchQuery.toLowerCase()) || e.nationalId?.includes(searchQuery));
+
+          const getStatus = (expiryStr) => {
+            const expDate = new Date(expiryStr);
+            const timeDiff = expDate.getTime() - CURRENT_DATE.getTime();
+            const daysDiff = Math.ceil(timeDiff / (1000 * 3600 * 24));
+            if (daysDiff < 0) return { label: "❌ منتهية!", classes: "border-rose-500 bg-rose-500/10 text-rose-400" };
+            if (daysDiff <= 2) return { label: `🚨 عاجل: خلال ${daysDiff} يوم!`, classes: "urgent-alert border-rose-500 text-rose-400 font-black" };
+            return { label: `🟢 آمن: متبقي ${daysDiff} يوم`, classes: "border-emerald-500 bg-emerald-500/10 text-emerald-400" };
+          };
+
+          if (!isLoggedIn) {
+            return (
+              <div className="min-h-screen flex items-center justify-center p-4">
+                <div className="bg-slate-900/80 border-2 border-indigo-500/30 p-6 md:p-8 rounded-3xl shadow-2xl max-w-md w-full backdrop-blur-lg space-y-6">
+                  <div className="text-center space-y-2">
+                    <span className="text-4xl">🔒</span>
+                    <h2 className="text-xl md:text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-indigo-400">بوابة نظام مجموعة مارينا</h2>
+                    <p className="text-xs text-slate-400">يرجى تسجيل الدخول للوصول إلى لوحة التحكم والـ ERP</p>
+                  </div>
+                  <form onSubmit={handleLoginSubmit} className="space-y-4">
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1 font-bold">اسم المستخدم:</label>
+                      <input type="text" required value={username} onChange={(e) => setUsername(e.target.value)} placeholder="أدخل اسم المستخدم" className="w-full bg-slate-950 border border-slate-800 p-3 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-semibold"/>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1 font-bold">كلمة المرور:</label>
+                      <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full bg-slate-950 border border-slate-800 p-3 rounded-xl text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono"/>
+                    </div>
+                    {loginError && <div className="text-[11px] text-rose-400 bg-rose-950/40 p-2.5 rounded-lg border border-rose-900 font-bold text-center">⚠️ {loginError}</div>}
+                    <button type="submit" className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 font-black text-white text-xs rounded-xl transition-all shadow-lg">دخول النظام المركزي</button>
+                  </form>
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div className="max-w-[1500px] mx-auto space-y-6">
+              <header className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border border-slate-700/60 p-6 rounded-3xl shadow-2xl flex flex-col md:flex-row items-center justify-between gap-6">
+                <div>
+                  <span className="bg-indigo-500/20 text-indigo-400 text-xs px-3 py-1 rounded-full font-bold border border-indigo-500/30">لوحة الإدارة المركزية الشاملة ERP السحابية ☁️</span>
+                  <h1 className="text-2xl md:text-3xl font-black text-slate-100 mt-1">{treeData.title}</h1>
+                </div>
+                <div className="flex bg-slate-950 p-1.5 rounded-2xl border border-slate-800 shadow-inner w-full md:w-auto">
+                  <button onClick={() => setActiveMainTab("sectors")} className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-xs font-black transition-all flex items-center justify-center gap-2 ${activeMainTab === "sectors" ? "bg-indigo-600 text-white shadow-lg" : "text-slate-400 hover:text-slate-200"}`}>🗂️ شجرة القطاعات والروابط</button>
+                  <button onClick={() => { setActiveMainTab("employees"); setEmpViewMode("menu"); setSelectedEmp(null); setEditingEmpId(null); }} className={`flex-1 md:flex-none px-6 py-3 rounded-xl text-xs font-black transition-all ${activeMainTab === "employees" ? "bg-purple-600 text-white shadow-lg" : "text-slate-400 hover:text-slate-200"}`}>👥 بيانات الموظفين والـ HR</button>
+                </div>
+              </header>
+
+              {loading && <div className="text-center text-xs font-bold text-indigo-400 bg-slate-900/50 p-3 rounded-xl border border-slate-800">🔄 جاري مزامنة وجلب البيانات الحية من قاعدة بيانات Supabase أونلاين...</div>}
+
+              {activeMainTab === "sectors" && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start animate-fade-in">
+                  <div className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl space-y-3 shadow-xl">
+                    <div className="bg-slate-950 p-2.5 rounded-xl text-xs font-bold text-slate-400 border border-slate-800">🏛️ القطاعات الاستثمارية الرئيسية:</div>
+                    {treeData.sectors.map(sector => (
+                      <div key={sector.id} onClick={() => handleSectorClick(0, sector)} className={`p-4 rounded-xl border cursor-pointer font-bold text-xs flex items-center justify-between transition-all ${sectorPath[0]?.id === sector.id ? "bg-indigo-600/20 border-indigo-500 text-indigo-300" : "bg-slate-950/40 border-slate-800 hover:bg-slate-800/60"}`}>
+                        <div className="flex items-center gap-3"><span>{sector.icon}</span><span>{sector.name}</span></div>
+                        <span>◀</span>
+                      </div>
+                    ))}
+                  </div>
+                  {sectorPath.map((current, index) => (
+                    <div key={index} className="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl space-y-3 shadow-xl animate-fade-in">
+                      <div className="bg-slate-950 p-2.5 rounded-xl text-xs font-bold text-indigo-400 border border-slate-800 flex justify-between"><span>🗂️ تفريعات وروابط:</span><span className="text-slate-300">{current.name}</span></div>
+                      <div className="space-y-2">
+                        {current.children?.map((child, cIdx) => (
+                          <div key={cIdx} onClick={() => handleSectorClick(index + 1, child)} className={`p-3 rounded-xl border cursor-pointer font-bold text-xs flex items-center justify-between transition-all ${sectorPath[index + 1]?.name === child.name ? "bg-indigo-600 text-white" : "bg-slate-950/80 border-slate-800 hover:bg-slate-900"}`}>
+                            <span>{child.type === "branch" ? "📂" : "🔗"} {child.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {activeMainTab === "employees" && (
+                <div className="bg-slate-900/90 border-2 border-purple-500/20 p-6 rounded-3xl shadow-2xl min-h-[450px] flex flex-col justify-start animate-fade-in">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-6">
+                    <div className="flex items-center gap-3"><span className="text-2xl p-2 bg-purple-600/10 rounded-xl text-purple-400">👥</span><h2 className="text-xl font-black text-purple-400">بوابة الموظفين والـ HR المستقلة</h2></div>
+                    {empViewMode !== "menu" && <button onClick={() => { setEmpViewMode("menu"); setSelectedEmp(null); setEditingEmpId(null); }} className="px-4 py-2 bg-slate-950 hover:bg-slate-800 text-slate-400 hover:text-slate-200 text-xs font-bold rounded-xl border border-slate-800">↩ العودة للقائمة</button>}
+                  </div>
+
+                  {empViewMode === "menu" && (
+                    <div className="flex-1 flex flex-col md:flex-row items-center justify-center gap-6 max-w-4xl mx-auto w-full py-8">
+                      <button onClick={() => { setEmpViewMode("register"); setEditingEmpId(null); }} className="w-full md:w-1/2 p-8 bg-gradient-to-b from-purple-600 to-purple-800 hover:from-purple-500 hover:to-purple-700 rounded-2xl border border-purple-400 text-center space-y-3 transition-all font-black text-white text-base">➕ تسجيل جديد</button>
+                      <button onClick={() => setEmpViewMode("search")} className="w-full md:w-1/2 p-8 bg-gradient-to-b from-slate-950 to-slate-900 rounded-2xl border border-slate-800 text-center space-y-3 transition-all font-black text-slate-200 text-base">🔍 مسجل بالفعل ({dbUsers.length})</button>
+                    </div>
+                  )}
+
+                  {empViewMode === "register" && (
+                    <form onSubmit={handleRegisterOrUpdate} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl mx-auto w-full">
+                      <div className="md:col-span-2 lg:col-span-3 bg-purple-950/40 p-3 rounded-xl border border-purple-900 text-xs font-bold text-purple-300">
+                        {editingEmpId ? "✏️ تعديل وتحديث بيانات الموظف الحالي:" : "📝 بيانات استمارة التوظيف الأساسية:"}
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">اسم الموظف بالكامل:</label>
+                        <input type="text" required value={form.name} onChange={(e) => setForm({...form, name: e.target.value})} placeholder="الاسم بالكامل" className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-200 focus:outline-none"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">المسمى الوظيفي:</label>
+                        <input type="text" value={form.role} onChange={(e) => setForm({...form, role: e.target.value})} placeholder="الوظيفة" className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-200 focus:outline-none"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">الرقم القومي (14 رقم):</label>
+                        <input type="text" required maxLength="14" value={form.nationalId} onChange={(e) => setForm({...form, nationalId: e.target.value})} placeholder="295XXXXXXXXXXXXXXXX" className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-200 tracking-wider font-mono"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">عدد الأولاد:</label>
+                        <input type="number" min="0" value={form.childrenCount} onChange={(e) => setForm({...form, childrenCount: e.target.value})} className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-200"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">تاريخ التعيين:</label>
+                        <input type="date" value={form.hireDate} onChange={(e) => setForm({...form, hireDate: e.target.value})} className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-300 font-mono"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">تاريخ دخول التأمينات:</label>
+                        <input type="date" value={form.insuranceDate} onChange={(e) => setForm({...form, insuranceDate: e.target.value})} className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-300 font-mono"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">ترك العمل:</label>
+                        <input type="date" value={form.resignationDate} onChange={(e) => setForm({...form, resignationDate: e.target.value})} className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-300 font-mono"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">رقم الهاتف:</label>
+                        <input type="text" value={form.phone} onChange={(e) => setForm({...form, phone: e.target.value})} placeholder="01XXXXXXXXX" className="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-xs text-slate-200 font-mono"/>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-slate-400 mb-1 font-bold">صورة الملف التعبيرية:</label>
+                        <input type="file" accept="image/*" onChange={handleImageChange} className="w-full bg-slate-950 border border-slate-800 p-2 rounded-xl text-xs text-slate-300 focus:outline-none"/>
+                      </div>
+                      <div className="md:col-span-2 lg:col-span-3 pt-4">
+                        <button type="submit" className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white font-black text-xs rounded-xl transition-all shadow-lg border border-purple-400">
+                          💾 {editingEmpId ? "تحديث وحفظ الملف سحابياً" : "📥 تسجيل وإرسال لقاعدة البيانات السحابية"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {empViewMode === "search" && (
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start w-full">
+                      <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800/80 space-y-4">
+                        <div className="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center gap-2">
+                          <span>🔍</span>
+                          <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="ابحث بالاسم أو الرقم القومي..." className="w-full bg-transparent text-xs p-1 focus:outline-none text-slate-100 font-bold"/>
+                        </div>
+                        <div className="space-y-2 max-h-80 overflow-y-auto custom-scroll pr-1">
+                          {filteredEmps.map(emp => (
+                            <div key={emp.id} onClick={() => setSelectedEmp(emp)} className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between text-xs font-bold transition-all ${selectedEmp?.id === emp.id ? "bg-purple-600 border-purple-400 text-white shadow-md" : "bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800"}`}>
+                              <div className="flex items-center gap-3">
+                                {emp.avatar ? <img src={emp.avatar} className="w-8 h-8 rounded-full border border-slate-700 object-cover" /> : <span className="text-2xl p-1 bg-slate-950 rounded-lg">👤</span>}
+                                <div>
+                                  <h4 className="text-slate-100">{emp.name}</h4>
+                                  <p className="text-[10px] text-slate-400 font-normal mt-0.5">{emp.role || "موظف"}</p>
+                                </div>
+                              </div>
+                              <span className="text-[10px] opacity-60 font-mono">#{emp.nationalId?.substring(0, 5)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="lg:col-span-2">
+                        {selectedEmp ? (
+                          <div className="bg-gradient-to-b from-slate-950 to-slate-900 border border-purple-500/30 p-6 rounded-2xl space-y-4 shadow-xl">
+                            <div className="flex items-center gap-5 border-b border-slate-800 pb-4">
+                              {selectedEmp.avatar ? <img src={selectedEmp.avatar} className="w-16 h-16 rounded-full object-cover border-2 border-purple-500 shadow-xl" /> : <span className="text-6xl bg-slate-900 border border-slate-700 p-3 rounded-3xl shadow-inner">👤</span>}
+                              <div>
+                                <h3 className="text-lg font-black text-purple-400">{selectedEmp.name}</h3>
+                                <p className="text-xs text-slate-400 mt-1">{selectedEmp.role || "إداري بالمجموعة"}</p>
+                              </div>
+                              <button type="button" onClick={() => handleEditClick(selectedEmp)} className="mr-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-xl shadow border border-indigo-400/40 transition-all flex items-center gap-1.5">
+                                <span>✏️</span> تعديل
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs md:text-sm">
+                              <div className="bg-slate-900 p-3 rounded-xl border border-slate-800/60 flex justify-between items-center"><span>💳 الرقم القومي:</span><span className="text-slate-200 font-mono font-bold">{selectedEmp.nationalId}</span></div>
+                              <div className="bg-slate-900 p-3 rounded-xl border border-slate-800/60 flex justify-between items-center"><span>👨‍👩‍👧‍👦 عدد الأولاد:</span><span className="text-purple-300 font-bold">{selectedEmp.childrenCount}</span></div>
+                              <div className="bg-slate-900 p-3 rounded-xl border border-slate-800/60 flex justify-between items-center"><span>📅 تاريخ التعيين:</span><span className="text-slate-200 font-mono font-bold bg-slate-950 px-2.5 py-0.5 rounded">{selectedEmp.hireDate || "غير مدرج"}</span></div>
+                              <div className="bg-slate-900 p-3 rounded-xl border border-slate-800/60 flex justify-between items-center"><span>🛡️ دخول التأمينات:</span><span className="text-amber-400 font-mono font-bold bg-slate-950 px-2.5 py-0.5 rounded">{selectedEmp.insuranceDate || "غير مؤمن"}</span></div>
+                              <div className="bg-slate-900 p-3 rounded-xl border border-slate-800/60 flex justify-between items-center"><span>📞 رقم الهاتف:</span><span className="text-slate-200 font-mono">{selectedEmp.phone || "بلا هاتف"}</span></div>
+                              <div className="bg-slate-900 p-3 rounded-xl border border-slate-800/60 flex justify-between items-center"><span>🚪 ترك العمل:</span>
+                                {selectedEmp.resignationDate ? <span className="text-rose-400 font-mono font-bold bg-rose-950/40 px-2 py-0.5 rounded border border-rose-900/50">{selectedEmp.resignationDate}</span> : <span className="text-emerald-400 text-xs font-bold bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-900/50">على رأس العمل 🟢</span>}
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="p-12 text-center bg-slate-950/30 rounded-2xl border border-dashed border-slate-800 text-slate-500 text-xs font-bold">👈 اختر اسماً لعرض الملف الكامل فوراً وصورته.</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="bg-slate-800/40 p-6 rounded-3xl border border-slate-700/60 shadow-2xl backdrop-blur-md grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 space-y-4">
+                  <h3 className="text-sm font-bold text-indigo-400 flex items-center gap-2"><span>📝</span> إضافة وثيقة رسمية للمتابعة</h3>
+                  <form onSubmit={handleAddReminder} className="space-y-3">
+                    <div><label className="block text-xs text-slate-400 mb-1 font-bold">اسم الوثيقة:</label><input type="text" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="مثال: رخصة تشغيل مصنع الثانية" className="w-full bg-slate-800 border border-slate-700 p-2 rounded-xl text-xs focus:outline-none text-slate-200"/></div>
+                    <div>
+                      <label className="block text-xs text-slate-400 mb-1 font-bold">الكيان التابع:</label>
+                      <select value={newSector} onChange={(e) => setNewSector(e.target.value)} className="w-full bg-slate-800 border border-slate-700 p-2 rounded-xl text-xs text-slate-300">
+                        {treeData.sectors.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+                      </select>
+                    </div>
+                    <div><label className="block text-xs text-slate-400 mb-1 font-bold">تاريخ الانتهاء:</label><input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="w-full bg-slate-800 border border-slate-700 p-2 rounded-xl text-xs text-slate-300"/></div>
+                    <button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold p-2 rounded-xl text-xs transition-colors">➕ إدراج في المفكرة السحابية</button>
+                  </form>
+                </div>
+                <div className="lg:col-span-2 space-y-3">
+                  <h3 className="text-sm font-bold text-slate-200 flex items-center justify-between border-b border-slate-700/60 pb-2"><div><span>🔔</span> شاشة مراقبة المستندات والمدد المتبقية (أونلاين)</div></h3>
+                  <div className="space-y-2 max-h-[260px] overflow-y-auto custom-scroll pr-1">
+                    {reminders.map((reminder) => {
+                      const status = getStatus(reminder.expiryDate);
+                      return (
+                        <div key={reminder.id} className={`p-3 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-slate-900/40 text-xs ${status.classes}`}>
+                          <div><h4>{reminder.title}</h4><p className="text-[10px] text-slate-400 mt-0.5">{reminder.sector} | انتهاء: {reminder.expiryDate}</p></div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded border border-current">{status.label}</span>
+                            <button onClick={() => handleDeleteReminder(reminder.id)} className="text-slate-500 hover:text-rose-400">🗑️</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        }
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
